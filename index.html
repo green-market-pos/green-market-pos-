@@ -1,24 +1,75 @@
-drop policy if exists "Allow project users" on public.products;
-drop policy if exists "Allow project users" on public.sales;
-drop policy if exists "Allow project users" on public.sale_items;
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GREEN MARKET</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial;background:#f1f5f1;margin:0;padding:20px}
+header{background:#087b43;color:white;padding:20px;border-radius:12px;text-align:center}
+input,button{padding:12px;margin:5px;border:1px solid #ccc;border-radius:8px}
+button{background:#087b43;color:white;border:0}
+section{background:white;padding:15px;margin-top:15px;border-radius:12px}
+</style>
+</head>
+<body>
+<header>
+<h1>GREEN MARKET</h1>
+<p>سیستەمی بەڕێوەبردنی مارکێت</p>
+</header>
 
-create policy "Authenticated products"
-on public.products for all to authenticated
-using (true) with check (true);
+<section>
+<h3>زیادکردنی کاڵا</h3>
+<input id="name" placeholder="ناوی کاڵا">
+<input id="barcode" placeholder="بارکۆد">
+<input id="buy" type="number" placeholder="نرخی کڕین">
+<input id="sell" type="number" placeholder="نرخی فرۆشتن">
+<input id="qty" type="number" placeholder="دانە">
+<button onclick="addProduct()">زیادکردن</button>
+</section>
 
-create policy "Authenticated sales"
-on public.sales for all to authenticated
-using (true) with check (true);
+<section>
+<h3>کاڵاکان</h3>
+<button onclick="loadProducts()">نوێکردنەوە</button>
+<div id="products">چاوەڕێ بکە...</div>
+</section>
 
-create policy "Authenticated sale items"
-on public.sale_items for all to authenticated
-using (true) with check (true);
+<script>
+const SUPABASE_URL = "https://mwysjnbogpcuintflxxl.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Px3v4wRyc3IX2jd9p-HSFQ_n42yDE-e";
 
-grant usage on schema public to authenticated;
-grant select, insert, update, delete
-on public.products, public.sales, public.sale_items
-to authenticated;
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-grant usage, select on all sequences in schema public to authenticated;
+async function addProduct(){
+ const name=document.getElementById('name').value;
+ const barcode=document.getElementById('barcode').value;
+ const buy=Number(document.getElementById('buy').value);
+ const sell=Number(document.getElementById('sell').value);
+ const qty=Number(document.getElementById('qty').value);
 
-revoke all on public.products, public.sales, public.sale_items from anon;
+ if(!name){alert('ناوی کاڵا بنووسە');return;}
+
+ const {error}=await db.from('products').insert({
+  name:name,barcode:barcode,buy_price:buy,
+  sell_price:sell,quantity:qty
+ });
+
+ if(error){alert('هەڵە: '+error.message);return;}
+
+ alert('کاڵا زیادکرا');
+ loadProducts();
+}
+
+async function loadProducts(){
+ const {data,error}=await db.from('products').select('*').order('created_at',{ascending:false});
+ if(error){document.getElementById('products').innerText=error.message;return;}
+
+ document.getElementById('products').innerHTML=data.map(p=>`
+ <p>${p.name} | ${p.barcode||''} | نرخی فرۆشتن: ${p.sell_price} | دانە: ${p.quantity}</p>
+ `).join('');
+}
+loadProducts();
+</script>
+</body>
+</html>
