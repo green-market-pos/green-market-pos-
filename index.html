@@ -1,16 +1,35 @@
+
 <!DOCTYPE html>
 <html lang="ku" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GREEN MARKET</title>
+<title>GREEN MARKET POS</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-body{font-family:Arial;background:#f1f5f1;margin:0;padding:20px}
-header{background:#087b43;color:white;padding:20px;border-radius:12px;text-align:center}
-input,button{padding:12px;margin:5px;border:1px solid #ccc;border-radius:8px}
-button{background:#087b43;color:white;border:0}
-section{background:white;padding:15px;margin-top:15px;border-radius:12px}
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f3;font-family:Arial,sans-serif;color:#18352a}
+header{background:#087b43;color:white;padding:20px;text-align:center}
+header h1{margin:0}
+.container{max-width:1100px;margin:auto;padding:15px}
+.panel,.card{background:white;padding:17px;border-radius:13px;margin:12px 0;box-shadow:0 2px 9px #0000000d}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+button{background:#087b43;color:white;border:0;border-radius:8px;padding:11px 15px;cursor:pointer}
+button.secondary{background:#52665c}
+button.danger{background:#b83232}
+input,select{width:100%;padding:12px;margin:6px 0 12px;border:1px solid #ccd8d1;border-radius:8px;font-size:15px}
+label{font-size:14px;font-weight:bold}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.stat{background:#e5f4eb;padding:15px;border-radius:10px}
+.stat strong{display:block;font-size:22px;margin-top:8px}
+table{width:100%;border-collapse:collapse;background:white}
+th,td{padding:10px;border-bottom:1px solid #e5eae7;text-align:right;font-size:14px}
+.tablewrap{overflow-x:auto}
+.hidden{display:none}
+small{color:#64756b}
+h2{color:#087b43}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+#message{padding:10px;color:#087b43}
 </style>
 </head>
 <body>
@@ -19,57 +38,258 @@ section{background:white;padding:15px;margin-top:15px;border-radius:12px}
 <p>سیستەمی بەڕێوەبردنی مارکێت</p>
 </header>
 
-<section>
-<h3>زیادکردنی کاڵا</h3>
-<input id="name" placeholder="ناوی کاڵا">
-<input id="barcode" placeholder="بارکۆد">
-<input id="buy" type="number" placeholder="نرخی کڕین">
-<input id="sell" type="number" placeholder="نرخی فرۆشتن">
-<input id="qty" type="number" placeholder="دانە">
-<button onclick="addProduct()">زیادکردن</button>
+<div class="container">
+<section id="auth" class="panel">
+<h2>چوونەژوورەوە</h2>
+<label>ئیمەیڵ</label>
+<input id="email" type="email" placeholder="Email">
+<label>وشەی نهێنی</label>
+<input id="password" type="password" placeholder="Password">
+<div class="actions">
+<button onclick="login()">چوونەژوورەوە</button>
+<button class="secondary" onclick="signup()">دروستکردنی هەژمار</button>
+</div>
+<div id="authmsg"></div>
 </section>
 
-<section>
-<h3>کاڵاکان</h3>
-<button onclick="loadProducts()">نوێکردنەوە</button>
-<div id="products">چاوەڕێ بکە...</div>
+<section id="app" class="hidden">
+<div class="actions">
+<button class="secondary" onclick="logout()">چوونەدەرەوە</button>
+</div>
+<nav>
+<button onclick="show('home')">سەرەتا</button>
+<button onclick="show('products')">کاڵاکان</button>
+<button onclick="show('sales')">فرۆشتن</button>
+<button onclick="show('customers')">کڕیاران</button>
+<button onclick="show('history')">مێژووی فرۆشتن</button>
+<button onclick="show('reports')">ڕاپۆرت</button>
+</nav>
+
+<div id="home" class="page">
+<h2>داشبۆرد</h2>
+<div class="grid">
+<div class="stat">ژمارەی کاڵاکان<strong id="productCount">0</strong></div>
+<div class="stat">کۆی فرۆشتن<strong id="salesTotal">0</strong></div>
+<div class="stat">ژمارەی فرۆشتن<strong id="salesCount">0</strong></div>
+<div class="stat">کاڵای کەم<strong id="lowCount">0</strong></div>
+</div>
+<div class="panel">
+<h3>کاڵاکانی کەم لە کۆگا</h3>
+<div id="lowProducts"></div>
+</div>
+</div>
+
+<div id="products" class="page hidden">
+<h2>بەڕێوەبردنی کاڵاکان</h2>
+<div class="panel">
+<h3>زیادکردنی کاڵا</h3>
+<input id="pname" placeholder="ناوی کاڵا">
+<input id="pbarcode" placeholder="بارکۆد">
+<input id="pbuy" type="number" min="0" placeholder="نرخی کڕین">
+<input id="psell" type="number" min="0" placeholder="نرخی فرۆشتن">
+<input id="pqty" type="number" min="0" placeholder="ژمارەی دانە">
+<button onclick="addProduct()">زیادکردنی کاڵا</button>
+</div>
+<div class="panel">
+<h3>لیستی کاڵاکان</h3>
+<input id="productSearch" placeholder="گەڕان بە ناو یان بارکۆد" oninput="renderProducts()">
+<div class="tablewrap"><table>
+<thead><tr><th>ناو</th><th>بارکۆد</th><th>کڕین</th><th>فرۆشتن</th><th>دانە</th><th>کردار</th></tr></thead>
+<tbody id="productRows"></tbody>
+</table></div>
+</div>
+</div>
+
+<div id="sales" class="page hidden">
+<h2>فرۆشتن</h2>
+<div class="panel">
+<label>کڕیار</label>
+<select id="saleCustomer"><option value="">بێ کڕیار</option></select>
+<label>کاڵا</label>
+<select id="saleProduct"></select>
+<label>ژمارە</label>
+<input id="saleQty" type="number" min="1" value="1">
+<button onclick="addToCart()">زیادکردن بۆ لیستی فرۆشتن</button>
+<h3>لیستی فرۆشتن</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>کاڵا</th><th>دانە</th><th>نرخ</th><th>کۆ</th><th></th></tr></thead>
+<tbody id="cartRows"></tbody>
+</table></div>
+<h3>کۆی گشتی: <span id="cartTotal">0</span></h3>
+<label>پارەی وەرگیراو</label>
+<input id="paid" type="number" min="0" value="0">
+<button onclick="completeSale()">تەواوکردنی فرۆشتن</button>
+<div id="saleMessage"></div>
+</div>
+</div>
+
+<div id="customers" class="page hidden">
+<h2>کڕیاران</h2>
+<div class="panel">
+<input id="cname" placeholder="ناوی کڕیار">
+<input id="cphone" placeholder="ژمارەی مۆبایل">
+<button onclick="addCustomer()">زیادکردنی کڕیار</button>
+</div>
+<div class="panel tablewrap">
+<table><thead><tr><th>ناو</th><th>مۆبایل</th><th></th></tr></thead>
+<tbody id="customerRows"></tbody></table>
+</div>
+</div>
+
+<div id="history" class="page hidden">
+<h2>مێژووی فرۆشتن</h2>
+<div class="panel tablewrap">
+<table><thead><tr><th>بەروار</th><th>کۆی پارە</th><th>دراو</th><th>ماوە</th></tr></thead>
+<tbody id="saleRows"></tbody></table>
+</div>
+</div>
+
+<div id="reports" class="page hidden">
+<h2>ڕاپۆرت</h2>
+<div class="grid">
+<div class="stat">کۆی فرۆشتن<strong id="reportTotal">0</strong></div>
+<div class="stat">کۆی پارەی وەرگیراو<strong id="reportPaid">0</strong></div>
+<div class="stat">کۆی قەرز<strong id="reportDebt">0</strong></div>
+</div>
+<p><small>ئەم ڕاپۆرتە لەسەر هەموو فرۆشتنە تۆمارکراوەکانە.</small></p>
+</div>
 </section>
+<div id="message"></div>
+</div>
 
 <script>
-const SUPABASE_URL = "https://mwysjnbogpcuintflxxl.supabase.co";
-const SUPABASE_KEY = "sb_publishable_Px3v4wRyc3IX2jd9p-HSFQ_n42yDE-e";
+const SUPABASE_URL="https://mwysjnbogpcuintflxxl.supabase.co";
+const SUPABASE_KEY="sb_publishable_Px3v4wRyc3IX2jd9p-HSFQ_n42yDE-e";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let products=[],customers=[],sales=[],cart=[];
 
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+function money(n){return Number(n||0).toLocaleString('en-US')}
+function msg(t){document.getElementById('message').textContent=t}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
-async function addProduct(){
- const name=document.getElementById('name').value;
- const barcode=document.getElementById('barcode').value;
- const buy=Number(document.getElementById('buy').value);
- const sell=Number(document.getElementById('sell').value);
- const qty=Number(document.getElementById('qty').value);
-
- if(!name){alert('ناوی کاڵا بنووسە');return;}
-
- const {error}=await db.from('products').insert({
-  name:name,barcode:barcode,buy_price:buy,
-  sell_price:sell,quantity:qty
+async function login(){
+ const {error}=await db.auth.signInWithPassword({
+  email:email.value.trim(),password:password.value
  });
-
- if(error){alert('هەڵە: '+error.message);return;}
-
- alert('کاڵا زیادکرا');
- loadProducts();
+ authmsg.textContent=error?error.message:'';
+ if(!error) await start();
 }
-
+async function signup(){
+ const {error}=await db.auth.signUp({
+  email:email.value.trim(),password:password.value
+ });
+ authmsg.textContent=error?error.message:'هەژمار دروستکرا. ئەگەر داوای پشتڕاستکردنەوەی ئیمەیڵ کرا، پشتڕاستی بکەرەوە.';
+}
+async function logout(){await db.auth.signOut();location.reload()}
+async function start(){
+ auth.classList.add('hidden');app.classList.remove('hidden');
+ await refreshAll();
+}
+function show(id){
+ document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));
+ document.getElementById(id).classList.remove('hidden');
+ if(id==='sales')fillSaleOptions();
+}
+async function refreshAll(){
+ await Promise.all([loadProducts(),loadCustomers(),loadSales()]);
+ updateDashboard();
+}
 async function loadProducts(){
  const {data,error}=await db.from('products').select('*').order('created_at',{ascending:false});
- if(error){document.getElementById('products').innerText=error.message;return;}
-
- document.getElementById('products').innerHTML=data.map(p=>`
- <p>${p.name} | ${p.barcode||''} | نرخی فرۆشتن: ${p.sell_price} | دانە: ${p.quantity}</p>
- `).join('');
+ if(error){msg(error.message);return}
+ products=data||[];renderProducts();fillSaleOptions();updateDashboard();
 }
-loadProducts();
+function renderProducts(){
+ const q=(productSearch.value||'').toLowerCase();
+ productRows.innerHTML=products.filter(p=>(p.name||'').toLowerCase().includes(q)||(p.barcode||'').toLowerCase().includes(q)).map(p=>`
+ <tr><td>${esc(p.name)}</td><td>${esc(p.barcode)}</td><td>${money(p.buy_price)}</td><td>${money(p.sell_price)}</td><td>${money(p.quantity)}</td>
+ <td><div class="actions"><button onclick="editProduct('${p.id}')">دەستکاری</button><button class="danger" onclick="deleteProduct('${p.id}')">سڕینەوە</button></div></td></tr>`).join('');
+}
+async function addProduct(){
+ const name=pname.value.trim(),barcode=pbarcode.value.trim();
+ const buy=Number(pbuy.value),sell=Number(psell.value),qty=Number(pqty.value);
+ if(!name||pbuy.value===''||psell.value===''||pqty.value===''||buy<0||sell<0||qty<0){alert('تکایە هەموو زانیارییەکان بە دروستی پڕبکەرەوە');return}
+ const {error}=await db.from('products').insert({name,barcode,buy_price:buy,sell_price:sell,quantity:qty});
+ if(error){alert(error.message);return}
+ pname.value=pbarcode.value=pbuy.value=psell.value=pqty.value='';
+ await loadProducts();msg('کاڵا زیادکرا');
+}
+async function editProduct(id){
+ const p=products.find(x=>x.id===id);if(!p)return;
+ const name=prompt('ناوی کاڵا',p.name);if(name===null)return;
+ const sell=prompt('نرخی فرۆشتن',p.sell_price);if(sell===null)return;
+ const qty=prompt('ژمارەی دانە',p.quantity);if(qty===null)return;
+ const {error}=await db.from('products').update({name,sell_price:Number(sell),quantity:Number(qty)}).eq('id',id);
+ if(error){alert(error.message);return}await loadProducts();
+}
+async function deleteProduct(id){
+ if(!confirm('دڵنیایت لە سڕینەوەی ئەم کاڵایە؟'))return;
+ const {error}=await db.from('products').delete().eq('id',id);
+ if(error){alert(error.message);return}await loadProducts();
+}
+async function loadCustomers(){
+ const {data,error}=await db.from('customers').select('*').order('created_at',{ascending:false});
+ if(error){msg(error.message);return}
+ customers=data||[];
+ customerRows.innerHTML=customers.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td><button class="danger" onclick="deleteCustomer('${c.id}')">سڕینەوە</button></td></tr>`).join('');
+ saleCustomer.innerHTML='<option value="">بێ کڕیار</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+}
+async function addCustomer(){
+ if(!cname.value.trim()){alert('ناوی کڕیار بنووسە');return}
+ const {error}=await db.from('customers').insert({name:cname.value.trim(),phone:cphone.value.trim()});
+ if(error){alert(error.message);return}
+ cname.value=cphone.value='';await loadCustomers();
+}
+async function deleteCustomer(id){
+ if(!confirm('دڵنیایت؟'))return;
+ const {error}=await db.from('customers').delete().eq('id',id);
+ if(error){alert(error.message);return}await loadCustomers();
+}
+function fillSaleOptions(){
+ saleProduct.innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name)} - ${money(p.sell_price)} (${p.quantity} دانە)</option>`).join('');
+}
+function addToCart(){
+ const p=products.find(x=>x.id===saleProduct.value),qty=Number(saleQty.value);
+ if(!p||qty<=0||!Number.isInteger(qty)){alert('کاڵا و ژمارەی دروست هەڵبژێرە');return}
+ const old=cart.find(x=>x.product_id===p.id);
+ if((old?old.quantity:0)+qty>p.quantity){alert('بڕی کاڵا لە کۆگا بەس نییە');return}
+ if(old)old.quantity+=qty;else cart.push({product_id:p.id,name:p.name,price:Number(p.sell_price),quantity:qty});
+ renderCart();
+}
+function renderCart(){
+ cartRows.innerHTML=cart.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${x.quantity}</td><td>${money(x.price)}</td><td>${money(x.price*x.quantity)}</td><td><button class="danger" onclick="removeCart(${i})">سڕینەوە</button></td></tr>`).join('');
+ cartTotal.textContent=money(cart.reduce((s,x)=>s+x.price*x.quantity,0));
+}
+function removeCart(i){cart.splice(i,1);renderCart()}
+async function completeSale(){
+ if(!cart.length){alert('هیچ کاڵایەک هەڵنەبژێردراوە');return}
+ const total=cart.reduce((s,x)=>s+x.price*x.quantity,0),payment=Number(paid.value);
+ if(!Number.isFinite(payment)||payment<0||payment>total){alert('بڕی پارەی وەرگیراو نادروستە');return}
+ const items=cart.map(x=>({product_id:x.product_id,quantity:x.quantity}));
+ const {data,error}=await db.rpc('create_sale',{
+  p_items:items,p_paid:payment,p_customer_id:saleCustomer.value||null
+ });
+ if(error){saleMessage.textContent='هەڵە: '+error.message;return}
+ saleMessage.textContent='فرۆشتن بە سەرکەوتوویی تۆمارکرا. ژمارە: '+data;
+ cart=[];paid.value='0';renderCart();await refreshAll();
+}
+async function loadSales(){
+ const {data,error}=await db.from('sales').select('*').order('created_at',{ascending:false});
+ if(error){msg(error.message);return}
+ sales=data||[];
+ saleRows.innerHTML=sales.map(s=>`<tr><td>${new Date(s.created_at).toLocaleString()}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.remaining)}</td></tr>`).join('');
+}
+function updateDashboard(){
+ productCount.textContent=products.length;
+ lowCount.textContent=products.filter(p=>Number(p.quantity)<=5).length;
+ lowProducts.innerHTML=products.filter(p=>Number(p.quantity)<=5).map(p=>`<p>${esc(p.name)} — ${money(p.quantity)} دانە</p>`).join('')||'هیچ کاڵایەکی کەم نییە';
+ const total=sales.reduce((a,s)=>a+Number(s.total),0);
+ const paidTotal=sales.reduce((a,s)=>a+Number(s.paid),0);
+ const debt=sales.reduce((a,s)=>a+Number(s.remaining),0);
+ salesTotal.textContent=money(total);salesCount.textContent=sales.length;
+ reportTotal.textContent=money(total);reportPaid.textContent=money(paidTotal);reportDebt.textContent=money(debt);
+}
+db.auth.getSession().then(({data})=>{if(data.session)start()});
 </script>
 </body>
 </html>
