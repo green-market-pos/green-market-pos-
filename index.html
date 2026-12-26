@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ckb" dir="rtl">
 <head>
@@ -5,25 +6,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GREEN MARKET POS</title>
 <style>
-body {
-  font-family: Arial;
-  background: #f0f5ef;
-  text-align: center;
-  padding: 25px;
-}
-header {
-  background: #16843b;
-  color: white;
-  padding: 25px;
-  border-radius: 15px;
-}
-h1 { margin: 0; }
-main {
-  background: white;
-  padding: 25px;
-  margin-top: 20px;
-  border-radius: 15px;
-}
+*{box-sizing:border-box}
+body{font-family:Arial;background:#f0f5ef;margin:0;padding:15px;color:#222}
+header{background:#16843b;color:white;padding:20px;border-radius:14px;text-align:center}
+.tabs{display:flex;gap:8px;margin:15px 0}
+.tabs button,.add,.sell{border:0;padding:13px;border-radius:9px;background:#16843b;color:white;font-size:16px}
+.tabs button{flex:1}
+.tabs button.active{background:#075b28}
+main{background:white;padding:16px;border-radius:14px}
+input{width:100%;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:16px}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+td,th{padding:9px;border-bottom:1px solid #ddd;text-align:center}
+.total{font-size:21px;font-weight:bold;margin:18px 0}
+.sell{width:100%;background:#075b28}
 </style>
 </head>
 <body>
@@ -31,9 +26,74 @@ main {
 <h1>GREEN MARKET</h1>
 <p>سیستەمی بەڕێوەبردنی مارکێت</p>
 </header>
+
+<div class="tabs">
+<button id="tab1" class="active" onclick="changeSale(0)">فرۆشتنی ١</button>
+<button id="tab2" onclick="changeSale(1)">فرۆشتنی ٢</button>
+</div>
+
 <main>
-<h2>بەخێربێیت بۆ گرین مارکێت</h2>
-<p>بەشی فرۆشتن و بەڕێوەبردنی کاڵاکان</p>
+<h2 id="saleTitle">فرۆشتنی ١</h2>
+<input id="name" placeholder="ناوی کاڵا">
+<input id="barcode" placeholder="بارکۆد">
+<input id="price" type="number" placeholder="نرخی کاڵا بە دینار">
+<input id="qty" type="number" placeholder="دانە" value="1">
+<button class="add" onclick="addProduct()">زیادکردنی کاڵا</button>
+
+<table>
+<thead><tr><th>کاڵا</th><th>دانە</th><th>نرخ</th><th>کۆ</th></tr></thead>
+<tbody id="items"></tbody>
+</table>
+
+<div class="total">کۆی گشتی: <span id="total">0</span> دینار</div>
+<button class="sell" onclick="finishSale()">تەواوکردنی فرۆشتن</button>
 </main>
+
+<script>
+let sales=[[],[]];
+let current=0;
+
+function changeSale(n){
+ current=n;
+ document.getElementById('tab1').classList.toggle('active',n===0);
+ document.getElementById('tab2').classList.toggle('active',n===1);
+ document.getElementById('saleTitle').textContent='فرۆشتنی '+(n+1);
+ render();
+}
+
+function addProduct(){
+ let name=document.getElementById('name').value.trim();
+ let barcode=document.getElementById('barcode').value.trim();
+ let price=Number(document.getElementById('price').value);
+ let qty=Number(document.getElementById('qty').value);
+ if(!name||price<=0||qty<=0){alert('تکایە زانیاری کاڵا بە دروستی بنووسە');return;}
+ sales[current].push({name,barcode,price,qty});
+ document.getElementById('name').value='';
+ document.getElementById('barcode').value='';
+ document.getElementById('price').value='';
+ document.getElementById('qty').value=1;
+ render();
+}
+
+function render(){
+ let html='';
+ let total=0;
+ sales[current].forEach((p,i)=>{
+ let sum=p.price*p.qty; total+=sum;
+ html+=`<tr><td>${p.name}</td><td>${p.qty}</td><td>${p.price}</td><td>${sum}</td></tr>`;
+ });
+ document.getElementById('items').innerHTML=html;
+ document.getElementById('total').textContent=total.toLocaleString('en-US');
+}
+
+function finishSale(){
+ if(sales[current].length===0){alert('هیچ کاڵایەک زیاد نەکراوە');return;}
+ let total=sales[current].reduce((s,p)=>s+p.price*p.qty,0);
+ alert('فرۆشتن تەواو بوو. کۆی گشتی: '+total.toLocaleString('en-US')+' دینار');
+ sales[current]=[];
+ render();
+}
+</script>
 </body>
 </html>
+
