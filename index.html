@@ -1,222 +1,24 @@
+drop policy if exists "Allow project users" on public.products;
+drop policy if exists "Allow project users" on public.sales;
+drop policy if exists "Allow project users" on public.sale_items;
 
-<!DOCTYPE html>
-<html lang="ckb" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GREEN MARKET POS</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-*{box-sizing:border-box}
-body{font-family:Arial;background:#f0f5ef;margin:0;padding:12px;color:#222}
-header{background:#16843b;color:white;padding:18px;border-radius:13px;text-align:center}
-section{background:white;padding:15px;border-radius:12px;margin-top:13px}
-input{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:8px;font-size:16px}
-button{border:0;padding:12px;border-radius:8px;background:#16843b;color:white;font-size:15px;margin:4px;cursor:pointer}
-.tabs{display:flex}
-.tabs button{flex:1}
-.active{background:#075b28}
-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
-td,th{padding:8px;border-bottom:1px solid #ddd;text-align:center}
-.total{font-size:20px;font-weight:bold;margin:15px 0}
-.green{background:#075b28;width:100%}
-.small{font-size:12px;color:#666}
-</style>
-</head>
-<body>
-<header>
-<h1>GREEN MARKET</h1>
-<p>سیستەمی بەڕێوەبردنی مارکێت</p>
-</header>
+create policy "Authenticated products"
+on public.products for all to authenticated
+using (true) with check (true);
 
-<section>
-<h2>زیادکردنی کاڵا</h2>
-<input id="pname" placeholder="ناوی کاڵا">
-<input id="barcode" placeholder="بارکۆد">
-<input id="buy" type="number" placeholder="نرخی کڕین">
-<input id="sell" type="number" placeholder="نرخی فرۆشتن">
-<input id="stock" type="number" placeholder="ژمارەی کاڵا لە کۆگا">
-<button class="green" onclick="addProduct()">تۆمارکردنی کاڵا</button>
-</section>
+create policy "Authenticated sales"
+on public.sales for all to authenticated
+using (true) with check (true);
 
-<section>
-<h2>کۆگای کاڵاکان</h2>
-<input id="search" placeholder="گەڕان بە ناو یان بارکۆد" oninput="showProducts()">
-<div id="products">چاوەڕێ بکە...</div>
-</section>
+create policy "Authenticated sale items"
+on public.sale_items for all to authenticated
+using (true) with check (true);
 
-<section>
-<h2>فرۆشتن</h2>
-<div class="tabs">
-<button id="t0" class="active" onclick="changeSale(0)">فرۆشتنی ١</button>
-<button id="t1" onclick="changeSale(1)">فرۆشتنی ٢</button>
-</div>
-<input id="sbarcode" placeholder="بارکۆدی کاڵا">
-<input id="sname" placeholder="ناوی کاڵا">
-<input id="sqty" type="number" value="1" placeholder="دانە">
-<button class="green" onclick="addToCart()">زیادکردن بۆ فرۆشتن</button>
-<div id="cart"></div>
-<div class="total">کۆی گشتی: <span id="total">0</span> دینار</div>
-<input id="paid" type="number" placeholder="پارەی وەرگیراو لە کڕیار" oninput="changeRemaining()">
-<div class="total">باقی: <span id="remaining">0</span> دینار</div>
-<button class="green" onclick="finishSale()">تەواوکردنی فرۆشتن</button>
-</section>
+grant usage on schema public to authenticated;
+grant select, insert, update, delete
+on public.products, public.sales, public.sale_items
+to authenticated;
 
-<section>
-<h2>فرۆشتنە پێشووەکان</h2>
-<div id="history">چاوەڕێ بکە...</div>
-</section>
+grant usage, select on all sequences in schema public to authenticated;
 
-<p class="small" id="status">پەیوەندی بە داتابەیسەوە...</p>
-
-<script>
-const SUPABASE_URL = 'https://mwysjnbogpcuintflxxl.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_Px3v4wRyc3IX2jd9p-HSFQ_n42yDE-e';
-const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-
-let products=[];
-let carts=[[],[]];
-let current=0;
-
-function money(n){return Number(n||0).toLocaleString('en-US')}
-
-async function loadAll(){
- try{
-  let {data,error}=await db.from('products').select('*').order('id');
-  if(error)throw error;
-  products=data||[];
-  showProducts();
-  await loadHistory();
-  document.getElementById('status').textContent='پەیوەندی بە داتابەیسەوە سەرکەوتوو بوو';
- }catch(e){
-  document.getElementById('status').textContent='هەڵە: '+e.message;
- }
-}
-
-async function addProduct(){
- const name=document.getElementById('pname').value.trim();
- const barcode=document.getElementById('barcode').value.trim();
- const buy=Number(document.getElementById('buy').value);
- const sell=Number(document.getElementById('sell').value);
- const quantity=Number(document.getElementById('stock').value);
- if(!name||sell<=0||quantity<0){alert('زانیارییەکان بە دروستی پڕ بکەرەوە');return}
- try{
-  const {error}=await db.from('products').insert({
-   name,barcode:barcode||null,buy_price:buy,sell_price:sell,quantity
-  });
-  if(error)throw error;
-  alert('کاڵا تۆمارکرا');
-  ['pname','barcode','buy','sell','stock'].forEach(id=>document.getElementById(id).value='');
-  await loadAll();
- }catch(e){alert('هەڵە: '+e.message)}
-}
-
-function showProducts(){
- const q=document.getElementById('search').value.toLowerCase();
- const found=products.filter(p=>
-  p.name.toLowerCase().includes(q)||(p.barcode||'').toLowerCase().includes(q)
- );
- document.getElementById('products').innerHTML=
- '<table><tr><th>کاڵا</th><th>نرخ</th><th>کۆگا</th></tr>'+
- found.map(p=>`<tr><td>${safe(p.name)}</td><td>${money(p.sell_price)}</td><td>${p.quantity}</td></tr>`).join('')+
- '</table>';
-}
-
-function safe(s){
- return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-
-function changeSale(n){
- current=n;
- document.getElementById('t0').classList.toggle('active',n===0);
- document.getElementById('t1').classList.toggle('active',n===1);
- renderCart();
-}
-
-function addToCart(){
- const code=document.getElementById('sbarcode').value.trim();
- const name=document.getElementById('sname').value.trim();
- const qty=Number(document.getElementById('sqty').value);
- const p=products.find(x=>(code&&x.barcode===code)||(name&&x.name.toLowerCase()===name.toLowerCase()));
- if(!p){alert('کاڵاکە لە کۆگا نەدۆزرایەوە');return}
- if(qty<=0||qty>p.quantity){alert('ژمارەی کاڵا لە کۆگا بەس نییە');return}
- let existing=carts[current].find(x=>x.id===p.id);
- if(existing){
-  if(existing.qty+qty>p.quantity){alert('ژمارەی کاڵا لە کۆگا بەس نییە');return}
-  existing.qty+=qty;
- }else{
-  carts[current].push({id:p.id,name:p.name,price:Number(p.sell_price),qty});
- }
- document.getElementById('sbarcode').value='';
- document.getElementById('sname').value='';
- document.getElementById('sqty').value=1;
- renderCart();
-}
-
-function renderCart(){
- const c=carts[current];
- document.getElementById('cart').innerHTML=
- '<table><tr><th>کاڵا</th><th>دانە</th><th>کۆ</th></tr>'+
- c.map(p=>`<tr><td>${safe(p.name)}</td><td>${p.qty}</td><td>${money(p.price*p.qty)}</td></tr>`).join('')+
- '</table>';
- const total=c.reduce((s,p)=>s+p.price*p.qty,0);
- document.getElementById('total').textContent=money(total);
- changeRemaining();
-}
-
-function changeRemaining(){
- const total=carts[current].reduce((s,p)=>s+p.price*p.qty,0);
- const paid=Number(document.getElementById('paid').value)||0;
- const difference=paid-total;
- document.getElementById('remaining').textContent=
- difference>=0?money(difference):'ماوە: '+money(-difference);
-}
-
-async function finishSale(){
- const c=carts[current];
- if(!c.length){alert('هیچ کاڵایەک زیاد نەکراوە');return}
- const total=c.reduce((s,p)=>s+p.price*p.qty,0);
- const paid=Number(document.getElementById('paid').value)||0;
- if(paid<total){alert('پارەی وەرگیراو کەمە');return}
- try{
-  for(const p of c){
-   const item=products.find(x=>x.id===p.id);
-   if(!item||item.quantity<p.qty)throw new Error('کاڵا لە کۆگا بەس نییە');
-  }
-  const {data: sale,error: saleError}=await db.from('sales')
-   .insert({total,paid,remaining:paid-total}).select().single();
-  if(saleError)throw saleError;
-
-  const rows=c.map(p=>({
-   sale_id:sale.id,product_id:p.id,quantity:p.qty,price:p.price
-  }));
-  const {error:itemError}=await db.from('sale_items').insert(rows);
-  if(itemError)throw itemError;
-
-  for(const p of c){
-   const item=products.find(x=>x.id===p.id);
-   const {error}=await db.from('products')
-    .update({quantity:item.quantity-p.qty}).eq('id',p.id);
-   if(error)throw error;
-  }
-  alert('فرۆشتن تەواو بوو. باقی: '+money(paid-total)+' دینار');
-  carts[current]=[];
-  document.getElementById('paid').value='';
-  renderCart();
-  await loadAll();
- }catch(e){alert('هەڵە: '+e.message+' . تکایە پێش دووبارەکردنەوە دۆخی فرۆشتن بپشکنە.')}
-}
-
-async function loadHistory(){
- const {data,error}=await db.from('sales').select('*').order('id',{ascending:false}).limit(20);
- if(error){document.getElementById('history').textContent=error.message;return}
- document.getElementById('history').innerHTML=
- '<table><tr><th>ژمارە</th><th>کۆ</th><th>پارەی وەرگیراو</th><th>باقی</th></tr>'+
- (data||[]).map(s=>`<tr><td>${s.id}</td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(s.remaining)}</td></tr>`).join('')+
- '</table>';
-}
-
-loadAll();
-</script>
-</body>
-</html>
+revoke all on public.products, public.sales, public.sale_items from anon;
