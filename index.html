@@ -291,5 +291,78 @@ function updateDashboard(){
 }
 db.auth.getSession().then(({data})=>{if(data.session)start()});
 </script>
-</body>
+<!-- GREEN MARKET CASHIER -->
+<div id="cashier" style="padding:20px;background:#eee;color:#111">
+<h2>🛒 GREEN MARKET - کاشێر</h2>
+<input id="barcode" placeholder="بارکۆد سکان بکە">
+<button onclick="addBarcode()">زیادکردن</button>
+<div id="camera-reader"></div>
+<button onclick="startCamera()">📷 کامێرا</button>
+<div id="cart"></div>
+<h3>کۆی فرۆشتن: <span id="total">0</span></h3>
+<input id="paid" type="number" placeholder="پارەی وەرگیراو">
+<h3>ماوە: <span id="remaining">0</span></h3>
+<button onclick="checkout()">تەواوکردنی فرۆشتن</button>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script>
+let items = [];
+
+async function addBarcode(){
+ const code = document.getElementById('barcode').value.trim();
+ if(!code) return;
+ const {data,error}=await db.from('products')
+ .select('*').eq('barcode',code).maybeSingle();
+ if(error || !data) return alert('کاڵا نەدۆزرایەوە');
+ if(data.quantity<1) return alert('کاڵا لە کۆگا نییە');
+ let old=items.find(x=>x.id===data.id);
+ if(old) old.quantity++;
+ else items.push({...data,quantity:1});
+ document.getElementById('barcode').value='';
+ showCart();
+}
+
+function showCart(){
+ let total=0;
+ document.getElementById('cart').innerHTML=items.map(p=>{
+ total+=p.sell_price*p.quantity;
+ return `<p>${p.name} × ${p.quantity} = ${p.sell_price*p.quantity}</p>`;
+ }).join('');
+ document.getElementById('total').textContent=total;
+ updateRemaining();
+}
+
+function updateRemaining(){
+ let total=items.reduce((s,p)=>s+p.sell_price*p.quantity,0);
+ document.getElementById('remaining').textContent=
+ Math.max(0,total-(Number(document.getElementById('paid').value)||0));
+}
+document.getElementById('paid').addEventListener('input',updateRemaining);
+
+async function checkout(){
+ let total=items.reduce((s,p)=>s+p.sell_price*p.quantity,0);
+ let paid=Number(document.getElementById('paid').value);
+ if(!items.length || paid<0 || paid>total) return alert('زانیاری نادروستە');
+ const {error}=await db.rpc('create_sale',{
+ p_items:items.map(p=>({product_id:p.id,quantity:p.quantity})),
+ p_paid:paid,p_customer_id:null
+ });
+ if(error) return alert(error.message);
+ alert('فرۆشتن سەرکەوتوو بوو');
+ items=[];
+ document.getElementById('paid').value=0;
+ showCart();
+}
+
+async function startCamera(){
+ const scanner=new Html5Qrcode('camera-reader');
+ await scanner.start({facingMode:'environment'},
+ {fps:10,qrbox:250},async code=>{
+ document.getElementById('barcode').value=code;
+ await addBarcode();
+ await scanner.stop();
+ });
+}
+</script></body>
 </html>
